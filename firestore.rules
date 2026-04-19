@@ -1,0 +1,97 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - gamingId: string (required)
+    //   - name: string (required)
+    //   - coins: number (required)
+    //   - level: number (required)
+    //   - role: string (required, 'user' or 'admin')
+    //   - spinsToday: number (required)
+    //   - lastSpinDate: string (required)
+    //   - lastDailyRewardDate: string (required)
+    //   - dailyRewardStreak: number (required)
+    //   - activeTheme: string (required)
+    //   - unlockedThemes: list of strings (required)
+    //
+    // Collection: messages
+    // Document ID: {messageId}
+    // Fields:
+    //   - toUserId: string (required)
+    //   - fromAdmin: string (required)
+    //   - content: string (required)
+    //   - giftCoins: number (required)
+    //   - read: boolean (required)
+    //   - createdAt: string (required)
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+        (request.auth.token.email == "adityadake627@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['uid', 'email', 'gamingId', 'name', 'coins', 'level', 'role', 'spinsToday', 'lastSpinDate', 'lastDailyRewardDate', 'dailyRewardStreak', 'activeTheme', 'unlockedThemes']) &&
+        data.uid is string && data.uid.size() > 0 && data.uid.size() < 100 &&
+        data.email is string && data.email.size() > 0 && data.email.size() < 100 &&
+        data.gamingId is string && data.gamingId.size() > 0 && data.gamingId.size() < 50 &&
+        data.name is string && data.name.size() > 0 && data.name.size() < 50 &&
+        data.coins is number && data.coins >= 0 &&
+        data.level is number && data.level >= 1 &&
+        data.role in ['user', 'admin'] &&
+        data.spinsToday is number && data.spinsToday >= 0 &&
+        data.lastSpinDate is string && data.lastSpinDate.size() <= 20 &&
+        data.lastDailyRewardDate is string && data.lastDailyRewardDate.size() <= 20 &&
+        data.dailyRewardStreak is number && data.dailyRewardStreak >= 0 &&
+        data.activeTheme is string && data.activeTheme.size() > 0 && data.activeTheme.size() < 50 &&
+        data.unlockedThemes is list && data.unlockedThemes.size() <= 100;
+    }
+
+    function isValidMessage(data) {
+      return hasOnlyAllowedFields(['toUserId', 'fromAdmin', 'content', 'giftCoins', 'read', 'createdAt']) &&
+        data.toUserId is string && data.toUserId.size() > 0 && data.toUserId.size() < 100 &&
+        data.fromAdmin is string && data.fromAdmin.size() > 0 && data.fromAdmin.size() < 100 &&
+        data.content is string && data.content.size() > 0 && data.content.size() < 1000 &&
+        data.giftCoins is number && data.giftCoins >= 0 &&
+        data.read is bool &&
+        data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() < 50;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'user' || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && (
+        (isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin()
+      );
+    }
+
+    match /messages/{messageId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.toUserId || isAdmin());
+      allow create: if isAdmin() && isValidMessage(request.resource.data);
+      allow update: if isAuthenticated() && isValidMessage(request.resource.data) && (
+        (request.auth.uid == resource.data.toUserId && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])) || isAdmin()
+      );
+    }
+  }
+}

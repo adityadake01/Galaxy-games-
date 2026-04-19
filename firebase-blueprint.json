@@ -1,0 +1,49 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A player in the Galaxy Puzzle House app.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email" },
+        "gamingId": { "type": "string", "description": "Unique gaming ID for the user" },
+        "name": { "type": "string" },
+        "coins": { "type": "number" },
+        "level": { "type": "number" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "spinsToday": { "type": "number" },
+        "lastSpinDate": { "type": "string", "description": "YYYY-MM-DD format" },
+        "lastDailyRewardDate": { "type": "string", "description": "YYYY-MM-DD format" },
+        "dailyRewardStreak": { "type": "number" },
+        "activeTheme": { "type": "string" },
+        "unlockedThemes": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["uid", "email", "gamingId", "name", "coins", "level", "role", "spinsToday", "lastSpinDate", "lastDailyRewardDate", "dailyRewardStreak", "activeTheme", "unlockedThemes"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A gift message from admin to user.",
+      "type": "object",
+      "properties": {
+        "toUserId": { "type": "string" },
+        "fromAdmin": { "type": "string" },
+        "content": { "type": "string" },
+        "giftCoins": { "type": "number" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["toUserId", "fromAdmin", "content", "giftCoins", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores player profiles and progress."
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Stores messages and gifts sent to users."
+    }
+  }
+}
